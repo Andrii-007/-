@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Система поливу саду — Polyglot NoSQL Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: '#060b09',
+            canopy: '#0c1613',
+            moss: '#12221c',
+            pine: '#1b3129',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: #060b09;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.11), transparent 38%),
+        radial-gradient(circle at 85% 20%, rgba(45, 212, 191, 0.08), transparent 35%),
+        radial-gradient(circle at 70% 85%, rgba(245, 158, 11, 0.06), transparent 40%),
+        linear-gradient(rgba(16, 185, 129, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(16, 185, 129, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      background-attachment: fixed;
+    }
+    .glass-panel {
+      background: linear-gradient(165deg, rgba(14, 25, 21, 0.92), rgba(9, 17, 14, 0.94));
+      border: 1px solid rgba(45, 92, 74, 0.42);
+      box-shadow: 0 20px 45px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(167, 243, 208, 0.06);
+      backdrop-filter: blur(12px);
+    }
+    .sub-card {
+      background: rgba(7, 14, 11, 0.78);
+      border: 1px solid rgba(41, 79, 64, 0.48);
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #060b09; }
+    ::-webkit-scrollbar-thumb { background: #1e3a2f; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2c5546; }
+  </style>
+</head>
+<body class="text-emerald-50 min-h-screen antialiased selection:bg-lime-400/25 selection:text-lime-200">
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+    <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+
+      <!-- =================================================================== -->
+      <!-- БІЧНА ПАНЕЛЬ НАВІГАЦІЇ ТА ЗВЕДЕНОГО СТАТУСУ                         -->
+      <!-- =================================================================== -->
+      <aside class="w-full lg:w-72 lg:sticky lg:top-6 shrink-0 space-y-4">
+        <div class="glass-panel rounded-2xl p-5 space-y-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-lime-400/10 border border-lime-400/30 text-lime-300 font-mono text-[11px] font-semibold tracking-wider uppercase">
+                <span class="w-1.5 h-1.5 rounded-full bg-lime-400 animate-pulse"></span>
+                GARDEN·OS
+              </span>
+              <span class="font-mono text-[11px] text-emerald-400/70">Варіант №14</span>
+            </div>
+            <h1 class="font-display text-2xl font-bold tracking-tight text-white mt-3 leading-tight">
+              Система поливу саду
+            </h1>
+            <p class="text-xs text-emerald-200/65 mt-1.5 leading-relaxed">
+              Моніторинг вологості ґрунту, температури та резервуара на 3-х NoSQL БД.
+            </p>
+          </div>
+
+          <!-- Швидка навігація по секціях -->
+          <nav class="space-y-1.5" aria-label="Секції панелі">
+            <a href="#sec-mongo" class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/50 border border-emerald-800/40 hover:border-emerald-500/50 text-xs font-medium text-emerald-100 transition">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                01 · MongoDB Реєстр
+              </span>
+              <span class="font-mono text-[10px] text-emerald-400/80">app_db</span>
+            </a>
+            <a href="#sec-redis" class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/50 border border-emerald-800/40 hover:border-amber-500/50 text-xs font-medium text-emerald-100 transition">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                02 · Redis Live Стан
+              </span>
+              <span class="font-mono text-[10px] text-amber-300/80">device:state</span>
+            </a>
+            <a href="#sec-scylla" class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/50 border border-emerald-800/40 hover:border-teal-400/50 text-xs font-medium text-emerald-100 transition">
+              <span class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                03 · ScyllaDB Аналітика
+              </span>
+              <span class="font-mono text-[10px] text-teal-300/80">smart_mon</span>
+            </a>
+          </nav>
+
+          <!-- Міні-індикатор у сайдбарі -->
+          <div class="sub-card rounded-xl p-3.5 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-emerald-300/60">Клапан поливу</span>
+              <span id="sidebar-valve" class="font-mono font-semibold text-emerald-200">—</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-emerald-300/60">Режим кешу</span>
+              <span id="sidebar-cache" class="font-mono font-semibold text-teal-300">—</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onclick="refreshAll()"
+            class="w-full py-2.5 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-xs font-semibold tracking-wide transition flex items-center justify-center gap-2"
+          >
+            <span>↻</span> Оновити всі 3 бази
+          </button>
+        </div>
+
+        <!-- Глобальне сповіщення (toast) -->
+        <div id="toast" class="hidden rounded-xl px-4 py-3 text-xs font-medium border shadow-lg transition-all"></div>
+      </aside>
+
+      <!-- =================================================================== -->
+      <!-- ОСНОВНИЙ РОБОЧИЙ ПРОСТІР                                            -->
+      <!-- =================================================================== -->
+      <main class="flex-1 min-w-0 space-y-7">
+
+        <!-- ================================================================= -->
+        <!-- СЕКЦІЯ 1: MongoDB                                                 -->
+        <!-- ================================================================= -->
+        <section id="sec-mongo" class="glass-panel rounded-2xl p-6 space-y-6 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-emerald-400 via-lime-400 to-transparent"></div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-emerald-900/60 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] font-semibold uppercase">01 • Document Store</span>
+                <span class="text-xs text-emerald-300/60 font-mono">sensors + rules</span>
+              </div>
+              <h2 class="font-display text-xl font-bold text-white mt-1.5">
+                Реєстр сенсорів та Правила автоматизації (MongoDB)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onclick="loadMongoConfig()"
+              class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-moss hover:bg-pine border border-emerald-700/50 text-xs font-semibold text-emerald-100 transition"
+            >
+              Оновити з MongoDB
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <!-- Блок "Правило тригера" -->
+            <div class="xl:col-span-5 sub-card rounded-xl p-5 flex flex-col justify-between space-y-4 border-l-4 border-l-amber-400">
+              <div>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 class="font-display text-sm font-bold uppercase tracking-wider text-amber-300">
+                    Правило тригера
+                  </h3>
+                  <span id="rule-object-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-200 border border-amber-500/25">
+                    garden_irrigation_01
+                  </span>
+                </div>
+                <p class="text-xs text-emerald-200/60 mt-1">
+                  Зміна порогу миттєво оновлює правило в MongoDB та перемикає статус клапана в Redis.
+                </p>
+                <div id="rule-display" class="mt-4 rounded-xl bg-obsidian/90 border border-emerald-900/70 p-3.5 text-sm text-emerald-100 font-mono">
+                  Завантаження правила...
+                </div>
+              </div>
+
+              <form id="rule-form" class="space-y-2.5 pt-2">
+                <label for="threshold-input" class="block text-xs font-medium text-emerald-200/80">
+                  Поріг спрацювання (threshold):
+                </label>
+                <div class="flex gap-2.5">
+                  <input
+                    id="threshold-input"
+                    type="number"
+                    step="0.1"
+                    required
+                    placeholder="30"
+                    class="w-28 rounded-xl bg-obsidian border border-emerald-800/70 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400"
+                  />
+                  <button
+                    type="submit"
+                    class="flex-1 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-obsidian font-bold text-xs sm:text-sm transition shadow-lg shadow-amber-500/15"
+                  >
+                    Оновити поріг у MongoDB
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Форма "Додати новий сенсор у MongoDB" -->
+            <div class="xl:col-span-7 sub-card rounded-xl p-5 space-y-4 border-l-4 border-l-lime-400">
+              <div>
+                <h3 class="font-display text-sm font-bold uppercase tracking-wider text-lime-300">
+                  Додати новий сенсор у MongoDB
+                </h3>
+                <p class="text-xs text-emerald-200/60 mt-1">
+                  Документ зберігається з поліморфним об'єктом <code class="text-lime-300">specs</code> і одразу ініціалізується в Redis <code class="text-lime-300">device:state</code>.
+                </p>
+              </div>
+
+              <form id="sensor-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="sensor-code" class="block text-xs font-medium text-emerald-200/80 mb-1">Код сенсора *</label>
+                  <input
+                    id="sensor-code"
+                    type="text"
+                    required
+                    placeholder="напр. light_lux"
+                    class="w-full rounded-xl bg-obsidian border border-emerald-800/70 px-3 py-2 text-sm text-white placeholder-emerald-600/70 focus:outline-none focus:ring-2 focus:ring-lime-400/50 focus:border-lime-400"
+                  />
+                </div>
+                <div>
+                  <label for="sensor-name" class="block text-xs font-medium text-emerald-200/80 mb-1">Назва *</label>
+                  <input
+                    id="sensor-name"
+                    type="text"
+                    required
+                    placeholder="напр. Освітленість саду"
+                    class="w-full rounded-xl bg-obsidian border border-emerald-800/70 px-3 py-2 text-sm text-white placeholder-emerald-600/70 focus:outline-none focus:ring-2 focus:ring-lime-400/50 focus:border-lime-400"
+                  />
+                </div>
+                <div>
+                  <label for="sensor-unit" class="block text-xs font-medium text-emerald-200/80 mb-1">Одиниця виміру *</label>
+                  <input
+                    id="sensor-unit"
+                    type="text"
+                    required
+                    placeholder="напр. Lux, bar, pH"
+                    class="w-full rounded-xl bg-obsidian border border-emerald-800/70 px-3 py-2 text-sm text-white placeholder-emerald-600/70 focus:outline-none focus:ring-2 focus:ring-lime-400/50 focus:border-lime-400"
+                  />
+                </div>
+                <div>
+                  <label for="sensor-model-zone" class="block text-xs font-medium text-emerald-200/80 mb-1">Модель / Локація</label>
+                  <input
+                    id="sensor-model-zone"
+                    type="text"
+                    placeholder="напр. BH1750 / Теплиця"
+                    class="w-full rounded-xl bg-obsidian border border-emerald-800/70 px-3 py-2 text-sm text-white placeholder-emerald-600/70 focus:outline-none focus:ring-2 focus:ring-lime-400/50 focus:border-lime-400"
+                  />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="sensor-specs" class="block text-xs font-medium text-emerald-200/80 mb-1">Додаткові характеристики specs (JSON або примітка, необов'язково)</label>
+                  <input
+                    id="sensor-specs"
+                    type="text"
+                    placeholder='напр. {"accuracy": "±2%", "interface": "I2C", "calibration_date": "2026-12-01"}'
+                    class="w-full rounded-xl bg-obsidian border border-emerald-800/70 px-3 py-2 text-xs font-mono text-white placeholder-emerald-600/70 focus:outline-none focus:ring-2 focus:ring-lime-400/50 focus:border-lime-400"
+                  />
+                </div>
+                <div class="sm:col-span-2 flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-obsidian font-bold text-sm transition shadow-lg shadow-lime-500/15"
+                  >
+                    + Додати сенсор у MongoDB
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Картки зареєстрованих сенсорів -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300/80">
+                Паспорти підключених сенсорів (<span id="sensors-count">0</span>)
+              </h3>
+            </div>
+            <div id="sensors-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div class="sub-card rounded-xl p-4 text-sm text-emerald-200/60">
+                Завантаження сенсорів...
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- СЕКЦІЯ 2: Redis Live State                                        -->
+        <!-- ================================================================= -->
+        <section id="sec-redis" class="glass-panel rounded-2xl p-6 space-y-6 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-400 via-orange-400 to-transparent"></div>
+
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-emerald-900/60 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-[10px] font-semibold uppercase">02 • In-Memory Hash</span>
+                <span class="text-xs text-emerald-300/60 font-mono">HGETALL device:state</span>
+              </div>
+              <h2 class="font-display text-xl font-bold text-white mt-1.5">
+                Миттєвий стан об'єкта та Автоматизація (Redis Hash)
+              </h2>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div id="actuator-badge" class="px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold tracking-wide flex items-center gap-2.5 bg-moss border-emerald-800 text-emerald-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                Клапан поливу: —
+              </div>
+              <button
+                type="button"
+                onclick="simulateTick()"
+                id="simulate-btn"
+                class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-obsidian font-bold text-sm transition shadow-lg shadow-amber-500/20"
+              >
+                Згенерувати новий вимір
+              </button>
+            </div>
+          </div>
+
+          <!-- Поточні значення сенсорів із візуальними шкалами -->
+          <div id="redis-sensors-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div class="sub-card rounded-xl p-4 text-sm text-emerald-200/60">
+              Очікування даних із Redis...
+            </div>
+          </div>
+
+          <!-- Діагностика телеметрії -->
+          <div class="sub-card rounded-xl px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div class="flex flex-wrap items-center gap-5">
+                <div class="flex items-center gap-1.5 text-emerald-200/70">
+                  <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
+                  Link Quality (LQI): <span id="diag-lqi" class="text-white font-semibold font-mono">—</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-emerald-200/70">
+                  <span class="w-1.5 h-1.5 rounded-full bg-lime-400"></span>
+                  Живлення: <span id="diag-battery" class="text-white font-semibold font-mono">—</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-emerald-200/70">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                  RSSI: <span id="diag-rssi" class="text-white font-semibold font-mono">—</span>
+                </div>
+              </div>
+              <div class="text-emerald-200/70">
+                Останнє оновлення: <span id="diag-updated" class="text-emerald-100 font-mono">—</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- СЕКЦІЯ 3: ScyllaDB + Redis Cache-Aside                            -->
+        <!-- ================================================================= -->
+        <section id="sec-scylla" class="glass-panel rounded-2xl p-6 space-y-6 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-teal-400 via-cyan-400 to-transparent"></div>
+
+          <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-emerald-900/60 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30 text-teal-300 font-mono text-[10px] font-semibold uppercase">03 • Time-Series + Cache-Aside</span>
+                <span class="text-xs text-emerald-300/60 font-mono">smart_monitoring.sensor_history</span>
+              </div>
+              <h2 class="font-display text-xl font-bold text-white mt-1.5">
+                Агрегаційний Дашборд Часових Рядів (ScyllaDB + Redis Cache-Aside)
+              </h2>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div id="cache-status-badge" class="px-4 py-2 rounded-xl border text-xs font-mono font-bold tracking-wide bg-moss border-emerald-800 text-emerald-200">
+                Джерело: завантаження...
+              </div>
+              <button
+                type="button"
+                onclick="loadAnalytics()"
+                class="px-4 py-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-obsidian font-bold text-sm transition shadow-lg shadow-teal-500/15"
+              >
+                Оновити графіки
+              </button>
+              <button
+                type="button"
+                onclick="clearAnalyticsCache()"
+                class="px-4 py-2 rounded-xl bg-moss hover:bg-pine border border-emerald-700/60 text-emerald-100 font-medium text-sm transition"
+              >
+                Скинути кеш Redis
+              </button>
+            </div>
+          </div>
+
+          <!-- Візуальна смужка TTL + метадані вибірки -->
+          <div class="sub-card rounded-xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-200/70">
+              <div>
+                Агрегація метрики: <span class="text-white font-semibold font-mono">soil_moist (%)</span> • Вікно: <span class="text-white font-semibold">останні 12 годин</span>
+              </div>
+              <div>
+                Оброблено точок зі ScyllaDB: <span id="analytics-samples" class="text-teal-300 font-bold font-mono">—</span>
+              </div>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-obsidian overflow-hidden border border-emerald-900/50">
+              <div id="ttl-progress-bar" class="h-full rounded-full bg-gradient-to-r from-teal-400 to-lime-400 transition-all duration-700" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Два графіки Chart.js -->
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <div class="sub-card rounded-xl p-4 min-w-0 overflow-hidden">
+              <h3 class="font-display text-sm font-semibold text-emerald-100 mb-3">
+                Погодинний коридор значень (Min / Avg / Max)
+              </h3>
+              <div class="relative h-72 w-full">
+                <canvas id="corridorChart"></canvas>
+              </div>
+            </div>
+
+            <div class="sub-card rounded-xl p-4 min-w-0 overflow-hidden">
+              <h3 class="font-display text-sm font-semibold text-emerald-100 mb-3">
+                Кількість аварійних спрацювань тригера по годинах
+              </h3>
+              <div class="relative h-72 w-full">
+                <canvas id="alertsChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = window.location.origin.startsWith("http")
+      ? ""
+      : "http://localhost:8000";
+
+    let cachedSensors = [];
+    let currentRule = null;
+    let corridorChart = null;
+    let alertsChart = null;
+    let ttlCountdownTimer = null;
+    let remainingTtl = 0;
+
+    function showToast(message, type = "success") {
+      const toast = document.getElementById("toast");
+      const styles = {
+        success: "bg-emerald-500/15 border-emerald-400/40 text-emerald-100",
+        info: "bg-teal-500/15 border-teal-400/40 text-teal-100",
+        error: "bg-rose-500/15 border-rose-400/40 text-rose-100",
+      };
+      toast.className = `rounded-xl px-4 py-3 text-xs font-medium border shadow-lg ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      toast.classList.remove("hidden");
+      clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
+    }
+
+    async function apiFetch(path, options = {}) {
+      const response = await fetch(`${API_BASE}${path}`, {
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+        ...options,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.detail || `Помилка запиту (${response.status})`);
+      }
+      return data;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text ?? "";
+      return div.innerHTML;
+    }
+
+    // -------------------------------------------------------------------------
+    // СЕКЦІЯ 1: MongoDB
+    // -------------------------------------------------------------------------
+    async function loadMongoConfig() {
+      try {
+        const data = await apiFetch("/api/mongo/config");
+        cachedSensors = data.sensors || [];
+        currentRule = data.rule || null;
+        renderSensors(cachedSensors);
+        renderRule(currentRule);
+      } catch (err) {
+        showToast(`MongoDB: ${err.message}`, "error");
+      }
+    }
+
+    function renderRule(rule) {
+      const display = document.getElementById("rule-display");
+      const badge = document.getElementById("rule-object-badge");
+      const input = document.getElementById("threshold-input");
+
+      if (!rule) {
+        display.textContent = "Правило не знайдено у MongoDB.";
+        return;
+      }
+
+      badge.textContent = `${rule.object_name || ""} (${rule.object_id || ""})`;
+      const actuatorName = rule.actuator_name || "Клапан поливу";
+      display.innerHTML = `
+        <span class="text-emerald-300/60">Якщо</span>
+        <span class="text-teal-300 font-semibold">${escapeHtml(rule.metric)}</span>
+        <span class="text-amber-300 font-bold">${escapeHtml(rule.operator)}</span>
+        <span class="text-white font-bold">${escapeHtml(String(rule.threshold))}</span>
+        <span class="text-emerald-300/60">→ ${escapeHtml(actuatorName)}:</span>
+        <span class="text-lime-300 font-bold">"${escapeHtml(rule.active_state)}"</span>
+      `;
+      input.value = rule.threshold;
+    }
+
+    function renderSensors(sensors) {
+      const grid = document.getElementById("sensors-grid");
+      document.getElementById("sensors-count").textContent = String(sensors.length);
+
+      if (!sensors.length) {
+        grid.innerHTML = `
+          <div class="col-span-full sub-card rounded-xl p-6 text-center text-sm text-emerald-200/60">
+            У колекції <code>sensors</code> поки немає жодного датчика.
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = sensors.map((s) => {
+        const specsJson = JSON.stringify(s.specs || {}, null, 2);
+        return `
+          <article class="sub-card rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-lime-400/45 transition group">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h4 class="font-display text-base font-bold text-white truncate">${escapeHtml(s.name || s.code)}</h4>
+                    <span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-lime-300 border border-emerald-500/30 font-mono">
+                      ${escapeHtml(s.code)} · ${escapeHtml(s.unit)}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-emerald-300/60 mt-1.5 font-mono truncate">
+                    ${escapeHtml(s.vendor || "—")} • ${escapeHtml(s.model || "—")}
+                  </div>
+                  <div class="text-[11px] text-teal-300/60 font-mono truncate">
+                    IEEE: ${escapeHtml(s.ieee_address || "—")}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-delete-code="${escapeHtml(s.code)}"
+                  title="Видалити сенсор"
+                  class="shrink-0 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-medium transition"
+                >
+                  Видалити
+                </button>
+              </div>
+
+              <div>
+                <div class="text-[10px] uppercase tracking-widest text-emerald-400/60 font-mono font-semibold mb-1">specs (JSON)</div>
+                <pre class="text-[11px] font-mono text-emerald-100/85 bg-obsidian border border-emerald-900/60 rounded-lg p-2.5 overflow-x-auto max-h-40">${escapeHtml(specsJson)}</pre>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("sensors-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-delete-code]");
+      if (btn) {
+        deleteSensor(btn.dataset.deleteCode);
+      }
+    });
+
+    document.getElementById("sensor-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = document.getElementById("sensor-code").value.trim();
+      const name = document.getElementById("sensor-name").value.trim();
+      const unit = document.getElementById("sensor-unit").value.trim();
+      const modelZone = document.getElementById("sensor-model-zone").value.trim();
+      const rawSpecs = document.getElementById("sensor-specs").value.trim();
+
+      let model = "Z2M-Custom";
+      let mountZone = "Садова ділянка";
+      if (modelZone) {
+        const parts = modelZone.split("/").map((p) => p.trim()).filter(Boolean);
+        model = parts[0] || model;
+        mountZone = parts[1] || parts[0] || mountZone;
+      }
+
+      let extraSpecs = {};
+      if (rawSpecs) {
+        if (rawSpecs.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(rawSpecs);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              extraSpecs = parsed;
+            }
+          } catch {
+            showToast("Невірний формат JSON у полі specs.", "error");
+            return;
+          }
+        } else {
+          extraSpecs = { note: rawSpecs };
+        }
+      }
+
+      try {
+        const res = await apiFetch("/api/mongo/sensors", {
+          method: "POST",
+          body: JSON.stringify({
+            code,
+            name,
+            unit,
+            model,
+            specs: {
+              value_min: 0,
+              value_max: 100,
+              interface: "Zigbee 3.0",
+              mount_zone: mountZone,
+              ...extraSpecs,
+            },
+          }),
+        });
+        e.target.reset();
+        showToast(res.message, "success");
+        await loadMongoConfig();
+        await loadRedisState();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    async function deleteSensor(code) {
+      try {
+        const res = await apiFetch(`/api/mongo/sensors/${encodeURIComponent(code)}`, {
+          method: "DELETE",
+        });
+        showToast(res.message, "info");
+        await loadMongoConfig();
+        await loadRedisState();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    document.getElementById("rule-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const threshold = parseFloat(document.getElementById("threshold-input").value);
+      if (Number.isNaN(threshold)) {
+        showToast("Введіть коректне числове значення порогу.", "error");
+        return;
+      }
+      try {
+        const res = await apiFetch("/api/mongo/rules", {
+          method: "PUT",
+          body: JSON.stringify({ threshold }),
+        });
+        showToast(`${res.message} Клапан: ${res.actuator_status}`, "success");
+        await loadMongoConfig();
+        await loadRedisState();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // СЕКЦІЯ 2: Redis Live State
+    // -------------------------------------------------------------------------
+    async function loadRedisState() {
+      try {
+        const data = await apiFetch("/api/redis/state");
+        renderRedisState(data.state || {});
+      } catch (err) {
+        showToast(`Redis: ${err.message}`, "error");
+      }
+    }
+
+    function computeProgressPercent(code, valNum, meta) {
+      if (Number.isNaN(valNum)) return 0;
+      const specs = meta.specs || {};
+      const min = typeof specs.value_min === "number" ? specs.value_min : (code === "air_temp" ? -20 : 0);
+      const max = typeof specs.value_max === "number" ? specs.value_max : (code === "air_temp" ? 60 : 100);
+      if (max <= min) return 50;
+      return Math.max(0, Math.min(100, ((valNum - min) / (max - min)) * 100));
+    }
+
+    function renderRedisState(state) {
+      const grid = document.getElementById("redis-sensors-grid");
+      const badge = document.getElementById("actuator-badge");
+      const sidebarValve = document.getElementById("sidebar-valve");
+      const status = state.actuator_status || "UNKNOWN";
+      const isActive = currentRule ? status === currentRule.active_state : status === "ACTIVE";
+
+      if (isActive) {
+        badge.className = "px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold tracking-wide flex items-center gap-2.5 bg-teal-400/20 border-teal-300/60 text-teal-100 shadow-lg shadow-teal-500/20";
+        badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-teal-300 animate-ping"></span> Клапан поливу: ${escapeHtml(status)} (ВІДКРИТО)`;
+        sidebarValve.className = "font-mono font-bold text-teal-300";
+        sidebarValve.textContent = `${status} • ВІДКРИТО`;
+      } else {
+        badge.className = "px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold tracking-wide flex items-center gap-2.5 bg-moss border-emerald-700/70 text-emerald-100";
+        badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Клапан поливу: ${escapeHtml(status)} (ЗАКРИТО)`;
+        sidebarValve.className = "font-mono font-semibold text-emerald-300";
+        sidebarValve.textContent = `${status} • ЗАКРИТО`;
+      }
+
+      document.getElementById("diag-lqi").textContent = state.linkquality ? `${state.linkquality} LQI` : "—";
+      document.getElementById("diag-battery").textContent = state.battery_mv ? `${state.battery_mv} mV` : "—";
+      document.getElementById("diag-rssi").textContent = state.rssi_dbm ? `${state.rssi_dbm} dBm` : "—";
+      document.getElementById("diag-updated").textContent = state.updated_at
+        ? new Date(state.updated_at).toLocaleString("uk-UA")
+        : "—";
+
+      const metaFields = new Set([
+        "object_id",
+        "linkquality",
+        "battery_mv",
+        "rssi_dbm",
+        "actuator_status",
+        "updated_at",
+      ]);
+
+      const sensorMetaMap = {};
+      for (const s of cachedSensors) {
+        sensorMetaMap[s.code] = s;
+      }
+
+      const displayedCodes = [];
+      for (const s of cachedSensors) {
+        if (s.code in state) displayedCodes.push(s.code);
+      }
+      for (const key of Object.keys(state)) {
+        if (!metaFields.has(key) && !displayedCodes.includes(key)) {
+          displayedCodes.push(key);
+        }
+      }
+
+      if (!displayedCodes.length) {
+        grid.innerHTML = `
+          <div class="col-span-full sub-card rounded-xl p-4 text-sm text-emerald-200/60">
+            Redis Hash <code>device:state</code> порожній. Запустіть <code>seed_data.py</code> або натисніть "Згенерувати новий вимір".
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = displayedCodes.map((code) => {
+        const meta = sensorMetaMap[code] || {};
+        const label = meta.name || code;
+        const unit = meta.unit || "";
+        const val = state[code];
+        const valNum = parseFloat(val);
+        const pct = computeProgressPercent(code, valNum, meta);
+        const isTriggerMetric = currentRule && currentRule.metric === code;
+
+        let barColor = "from-emerald-400 to-lime-400";
+        if (code === "air_temp") barColor = "from-amber-400 to-orange-400";
+        if (code === "tank_level") barColor = "from-cyan-400 to-teal-400";
+        if (isTriggerMetric && isActive) barColor = "from-rose-400 to-amber-400";
+
+        let thresholdMarker = "";
+        if (isTriggerMetric && currentRule) {
+          const tPct = computeProgressPercent(code, parseFloat(currentRule.threshold), meta);
+          thresholdMarker = `<div title="Поріг ${escapeHtml(String(currentRule.threshold))}" class="absolute top-[-3px] bottom-[-3px] w-0.5 bg-amber-300 shadow-[0_0_6px_#fcd34d]" style="left: ${tPct}%"></div>`;
+        }
+
+        return `
+          <div class="sub-card rounded-xl p-5 space-y-3 ${isTriggerMetric ? "border-amber-400/45 bg-gradient-to-br from-obsidian to-amber-950/15" : ""}">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-mono text-emerald-400/70">${escapeHtml(code)}</div>
+                <div class="font-display text-sm font-bold text-white mt-0.5">${escapeHtml(label)}</div>
+                ${isTriggerMetric && currentRule ? `<div class="text-[11px] text-amber-300 mt-1 font-mono">Тригер: ${escapeHtml(currentRule.operator)} ${escapeHtml(String(currentRule.threshold))} ${escapeHtml(unit)}</div>` : ""}
+              </div>
+              <div class="text-right">
+                <div class="font-display text-3xl font-bold tracking-tight text-white font-mono">
+                  ${escapeHtml(String(val))}
+                </div>
+                <div class="text-xs font-medium text-emerald-300/60">${escapeHtml(unit)}</div>
+              </div>
+            </div>
+            <div class="relative w-full h-2 rounded-full bg-obsidian border border-emerald-900/60 overflow-visible">
+              <div class="h-full rounded-full bg-gradient-to-r ${barColor} transition-all duration-500" style="width: ${pct.toFixed(1)}%"></div>
+              ${thresholdMarker}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function simulateTick() {
+      const btn = document.getElementById("simulate-btn");
+      btn.disabled = true;
+      btn.classList.add("opacity-60");
+      try {
+        const res = await apiFetch("/api/redis/simulate-tick", { method: "POST" });
+        renderRedisState(res.state || {});
+        showToast(
+          `Новий вимір збережено в Redis & ScyllaDB! Клапан: ${res.actuator_status}`,
+          res.alert_triggered ? "info" : "success"
+        );
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove("opacity-60");
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // СЕКЦІЯ 3: ScyllaDB + Redis Cache-Aside
+    // -------------------------------------------------------------------------
+    function updateCacheBadge(source, ttl) {
+      const badge = document.getElementById("cache-status-badge");
+      const ttlBar = document.getElementById("ttl-progress-bar");
+      const sidebarCache = document.getElementById("sidebar-cache");
+      clearInterval(ttlCountdownTimer);
+      remainingTtl = Number(ttl || 0);
+
+      const renderBadgeText = () => {
+        const barPct = Math.max(0, Math.min(100, (remainingTtl / 60) * 100));
+        ttlBar.style.width = `${barPct}%`;
+
+        if (source === "REDIS_CACHE_HIT") {
+          badge.className = "px-4 py-2 rounded-xl border text-xs font-mono font-bold tracking-wide bg-lime-400/15 border-lime-400/40 text-lime-200";
+          badge.textContent = `REDIS_CACHE_HIT • TTL: ${remainingTtl} с`;
+          sidebarCache.className = "font-mono font-semibold text-lime-300";
+          sidebarCache.textContent = `HIT (${remainingTtl} с)`;
+        } else {
+          badge.className = "px-4 py-2 rounded-xl border text-xs font-mono font-bold tracking-wide bg-teal-400/15 border-teal-400/40 text-teal-200";
+          badge.textContent = `SCYLLADB_AGGREGATED_MISS • Кеш записано на ${remainingTtl} с`;
+          sidebarCache.className = "font-mono font-semibold text-teal-300";
+          sidebarCache.textContent = `MISS (${remainingTtl} с)`;
+        }
+      };
+
+      renderBadgeText();
+      if (remainingTtl > 0) {
+        ttlCountdownTimer = setInterval(() => {
+          remainingTtl = Math.max(0, remainingTtl - 1);
+          renderBadgeText();
+          if (remainingTtl === 0) {
+            clearInterval(ttlCountdownTimer);
+            sidebarCache.textContent = "EXPIRED";
+          }
+        }, 1000);
+      }
+    }
+
+    async function loadAnalytics() {
+      try {
+        const data = await apiFetch("/api/analytics");
+        updateCacheBadge(data.source, data.ttl);
+        document.getElementById("analytics-samples").textContent = String(data.total_samples ?? 0);
+        renderCharts(data.hourly || []);
+      } catch (err) {
+        showToast(`Аналітика: ${err.message}`, "error");
+      }
+    }
+
+    async function clearAnalyticsCache() {
+      try {
+        const res = await apiFetch("/api/cache/clear", { method: "POST" });
+        clearInterval(ttlCountdownTimer);
+        document.getElementById("ttl-progress-bar").style.width = "0%";
+        document.getElementById("sidebar-cache").textContent = "CLEARED";
+        const badge = document.getElementById("cache-status-badge");
+        badge.className = "px-4 py-2 rounded-xl border text-xs font-mono font-bold tracking-wide bg-amber-500/15 border-amber-400/40 text-amber-200";
+        badge.textContent = "Кеш скинуто — наступний запит піде у ScyllaDB";
+        showToast(res.message, "info");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function renderCharts(hourly) {
+      const labels = hourly.map((item) => item.hour);
+      const minVals = hourly.map((item) => item.min_val);
+      const avgVals = hourly.map((item) => item.avg_val);
+      const maxVals = hourly.map((item) => item.max_val);
+      const alertsCounts = hourly.map((item) => item.alerts_count);
+
+      const gridColor = "rgba(52, 211, 153, 0.08)";
+      const tickColor = "#86efac";
+
+      if (corridorChart) corridorChart.destroy();
+      if (alertsChart) alertsChart.destroy();
+
+      const ctxCorridor = document.getElementById("corridorChart").getContext("2d");
+      const avgGradient = ctxCorridor.createLinearGradient(0, 0, 0, 280);
+      avgGradient.addColorStop(0, "rgba(163, 230, 53, 0.25)");
+      avgGradient.addColorStop(1, "rgba(163, 230, 53, 0.0)");
+
+      corridorChart = new Chart(ctxCorridor, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Max (%)",
+              data: maxVals,
+              borderColor: "#2dd4bf",
+              backgroundColor: "rgba(45, 212, 191, 0.08)",
+              borderWidth: 2,
+              borderDash: [4, 3],
+              tension: 0.38,
+              pointRadius: 3,
+            },
+            {
+              label: "Avg (%)",
+              data: avgVals,
+              borderColor: "#a3e635",
+              backgroundColor: avgGradient,
+              fill: true,
+              borderWidth: 2.5,
+              tension: 0.38,
+              pointRadius: 3.5,
+            },
+            {
+              label: "Min (%)",
+              data: minVals,
+              borderColor: "#fb7185",
+              backgroundColor: "rgba(251, 113, 133, 0.08)",
+              borderWidth: 2,
+              tension: 0.38,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { labels: { color: "#d1fae5", usePointStyle: true } },
+          },
+          scales: {
+            x: { ticks: { color: tickColor }, grid: { color: gridColor } },
+            y: {
+              ticks: { color: tickColor },
+              grid: { color: gridColor },
+              title: { display: true, text: "Вологість ґрунту (%)", color: tickColor },
+            },
+          },
+        },
+      });
+
+      const ctxAlerts = document.getElementById("alertsChart").getContext("2d");
+      const barGradient = ctxAlerts.createLinearGradient(0, 0, 0, 280);
+      barGradient.addColorStop(0, "rgba(251, 191, 36, 0.9)");
+      barGradient.addColorStop(1, "rgba(245, 158, 11, 0.25)");
+
+      alertsChart = new Chart(ctxAlerts, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Спрацювань тригера (ACTIVE)",
+              data: alertsCounts,
+              backgroundColor: barGradient,
+              borderColor: "#fbbf24",
+              borderWidth: 1,
+              borderRadius: 8,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#d1fae5", usePointStyle: true } },
+          },
+          scales: {
+            x: { ticks: { color: tickColor }, grid: { color: gridColor } },
+            y: {
+              beginAtZero: true,
+              ticks: { color: tickColor, precision: 0 },
+              grid: { color: gridColor },
+              title: { display: true, text: "Кількість спрацювань", color: tickColor },
+            },
+          },
+        },
+      });
+    }
+
+    async function refreshAll() {
+      await loadMongoConfig();
+      await loadRedisState();
+      await loadAnalytics();
+      showToast("Дані з усіх трьох баз оновлено.", "info");
+    }
+
+    // Початкове завантаження всіх секцій
+    (async function initDashboard() {
+      await loadMongoConfig();
+      await loadRedisState();
+      await loadAnalytics();
+    })();
+  </script>
+</body>
+</html>
